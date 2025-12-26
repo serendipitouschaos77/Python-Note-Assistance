@@ -1,0 +1,119 @@
+<main class="container mx-auto p-4 sm:p-6 lg:p-8 max-w-4xl">
+
+  <header class="text-center mb-8">
+    <h1 class="text-4xl font-bold tracking-tight text-amber-300 sm:text-5xl">
+      AI Note Slide Formatter
+    </h1>
+    <p class="mt-3 text-lg text-slate-400">
+      Paste your raw notes and watch AI turn them into a polished presentation.
+    </p>
+  </header>
+
+  @if (isLoading()) {
+    <div class="flex flex-col items-center justify-center p-12 bg-slate-800/50 rounded-lg">
+      <svg class="animate-spin -ml-1 mr-3 h-10 w-10 text-amber-400" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+      </svg>
+      <p class="mt-4 text-xl font-medium text-slate-300">
+        Designing your slides...
+      </p>
+      <p class="text-slate-400 mt-2">This may take a moment.</p>
+    </div>
+  }
+
+  @switch (state()) {
+    @case ('initial') {
+      <div class="bg-slate-800 p-6 rounded-lg shadow-2xl">
+        <h2 class="text-2xl font-semibold text-cyan-300 mb-1">👋 Welcome to the AI Slide Formatter.</h2>
+        <p class="text-slate-400 mb-6">Let's turn your notes into a clean presentation. Provide a title and paste your notes below to get started.</p>
+
+        <form (submit)="generateSlides(); $event.preventDefault()" class="space-y-6">
+          <div>
+            <label for="title" class="block text-sm font-medium text-slate-300">Presentation Title</label>
+            <input id="title" name="title" type="text" [value]="userInput().title" (input)="updateTitle($event)" required
+                   class="mt-1 block w-full bg-slate-700 border border-slate-600 rounded-md shadow-sm py-2 px-3 text-slate-200 focus:outline-none focus:ring-cyan-500 focus:border-cyan-500 sm:text-sm">
+          </div>
+
+          <div>
+            <label for="notes" class="block text-sm font-medium text-slate-300">Your Notes</label>
+            <textarea id="notes" name="notes" rows="10" [value]="userInput().notes" (input)="updateNotes($event)" required
+                      class="mt-1 block w-full bg-slate-700 border border-slate-600 rounded-md shadow-sm py-2 px-3 text-slate-200 focus:outline-none focus:ring-cyan-500 focus:border-cyan-500 sm:text-sm font-mono"
+                      placeholder="Paste your raw, unstructured notes here..."></textarea>
+          </div>
+
+          <div class="pt-2">
+            <button type="submit"
+                    class="w-full flex justify-center py-3 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-slate-900 bg-amber-400 hover:bg-amber-500 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-offset-slate-800 focus:ring-amber-500 transition-colors">
+              Format My Notes
+            </button>
+          </div>
+        </form>
+      </div>
+    }
+
+    @case ('displayingSlides') {
+      @if (slideshow(); as slides) {
+        <div class="space-y-8">
+          <div class="flex justify-between items-center">
+             <button (click)="exportToPptx()" class="inline-flex items-center text-sm bg-cyan-600 text-white font-semibold py-2 px-4 rounded-md hover:bg-cyan-700 transition-colors">
+               <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-2" viewBox="0 0 20 20" fill="currentColor">
+                 <path fill-rule="evenodd" d="M3 17a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zM6.293 6.707a1 1 0 010-1.414l3-3a1 1 0 011.414 0l3 3a1 1 0 01-1.414 1.414L11 5.414V13a1 1 0 11-2 0V5.414L7.707 6.707a1 1 0 01-1.414 0z" clip-rule="evenodd" />
+               </svg>
+               Export to PowerPoint (.pptx)
+             </button>
+            <button (click)="startOver()" class="text-sm text-amber-400 hover:text-amber-300 transition-colors">Start Over</button>
+          </div>
+          @for (slide of slides; track slide.title; let sIndex = $index) {
+            <div class="bg-slate-800 rounded-lg shadow-lg overflow-hidden ring-1 ring-slate-700">
+              <div class="p-6">
+                 <div class="flex justify-between items-start">
+                    <h3 class="text-2xl font-semibold text-cyan-300 mb-4 border-b border-slate-700 pb-2 flex-grow">{{ slide.title }}</h3>
+                    <button (click)="copySlideContent(slide, sIndex)" 
+                            class="ml-4 text-xs font-semibold py-1 px-3 rounded-full transition-colors"
+                            [class]="copiedSlideIndex() === sIndex ? 'bg-green-500 text-white' : 'bg-slate-700 hover:bg-slate-600 text-slate-300'">
+                       @if (copiedSlideIndex() === sIndex) {
+                         <span>Copied!</span>
+                       } @else {
+                         <span>Copy Content</span>
+                       }
+                    </button>
+                 </div>
+                <div class="prose prose-invert max-w-none text-slate-300 space-y-3">
+                  @for (item of formatContent(slide.content); track $index) {
+                    @switch (item.type) {
+                      @case ('listitem') {
+                        <p class="relative pl-6 before:content-['•'] before:absolute before:left-0 before:text-amber-400 before:font-bold">{{ item.text }}</p>
+                      }
+                      @case ('paragraph') {
+                        <p>{{ item.text }}</p>
+                      }
+                      @case ('code') {
+                        <pre class="bg-slate-900/70 rounded-md p-4 text-sm whitespace-pre-wrap"><code>{{ item.text }}</code></pre>
+                      }
+                    }
+                  }
+                </div>
+              </div>
+              <div class="bg-slate-900/50 px-6 py-1 text-right text-xs text-slate-500">
+                Slide {{ sIndex + 1 }}
+              </div>
+            </div>
+          }
+        </div>
+      }
+    }
+
+    @case ('error') {
+      <div class="bg-red-900/20 border border-red-500 text-red-300 px-4 py-3 rounded-lg relative" role="alert">
+        <strong class="font-bold">An Error Occurred</strong>
+        <span class="block sm:inline mt-2 sm:mt-0 sm:ml-2">{{ errorMessage() }}</span>
+        <div class="mt-4">
+          <button (click)="startOver()" class="text-sm bg-red-500/50 text-white font-bold py-1 px-3 rounded hover:bg-red-500/70">
+            Try Again
+          </button>
+        </div>
+      </div>
+    }
+  }
+</main>
